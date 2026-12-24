@@ -1,9 +1,15 @@
-# Lofy This!
+<img src="screenshots/icon.png" width="96" alt="">
+
+# LOFY This
 
 A small native macOS video compressor. Drop a film, pick a format, get a much smaller file, and listen to it being
 squeezed. It uses your own `ffmpeg`; nothing is bundled and nothing leaves your machine.
 
 **Status: early work in progress.** It works, but it has been tested on very few films. Keep your originals.
+
+![LOFY This compressing a test clip, dark theme](screenshots/dark.png)
+
+![The same screen, light theme](screenshots/light.png)
 
 ## Build it
 
@@ -13,11 +19,11 @@ You need macOS 14 or newer, Xcode 16 or newer (or the Command Line Tools with Sw
 git clone https://github.com/gabyu/lofy-this.git
 cd lofy-this
 scripts/setup.sh
-open 'dist/Lofy This!.app'
+open 'dist/LOFY This.app'
 ```
 
 `scripts/setup.sh` checks your tools, asks before installing `ffmpeg`, and builds the app.
-`scripts/setup.sh --check` only reports. Keep the single quotes around the app name: zsh treats `!` specially.
+`scripts/setup.sh --check` only reports.
 
 Stuck? Paste [BUILD_WITH_AI.md](BUILD_WITH_AI.md) into an AI coding assistant.
 
@@ -36,7 +42,9 @@ from somewhere else may be blocked by macOS; allow it in System Settings, Privac
 - Audio and subtitle tracks are all kept unless you untick them (the "tracks" button). Audio is re-encoded to AAC
   without downmixing. MP4 cannot hold image subtitles, so those are left out there.
 - Live graphs show real measurements: speed, bitrate, projected size, CPU cores, where the bits go along the film.
-- Sound of compression: the film's own audio, muffled, following the part being encoded. Mute or lower it any time.
+- Sound of compression: the film's own audio, muffled, following the part being encoded. It never changes the output.
+  Mute it from the View menu (⌘⌥M).
+- A dark and a light theme (⌘T).
 - The source file is never modified. The output is written to a temporary `.part` file and renamed when complete.
 
 ## About the size target

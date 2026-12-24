@@ -9,7 +9,7 @@ ok(){ echo "  ok      $*"; }
 bad(){ echo "  MISSING $*"; }
 die(){ echo; echo "$*" >&2; exit 1; }
 
-echo "Lofy This! setup"
+echo "LOFY This setup"
 [ "$(uname)" = "Darwin" ] || die "This app is macOS only."
 major=$(sw_vers -productVersion | cut -d. -f1)
 [ "$major" -ge 14 ] || die "macOS 14 or newer is required (found $(sw_vers -productVersion))."
@@ -47,4 +47,4 @@ else echo "  note    no libvmaf: the app works, only scripts/benchmark.sh needs 
 echo; echo "Building..."
 scripts/make-app.sh
 echo; echo "Done. Open it with:"
-echo "  open 'dist/Lofy This!.app'"
+echo "  open 'dist/LOFY This.app'"

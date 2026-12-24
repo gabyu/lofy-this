@@ -102,7 +102,7 @@ final class SoundEngine {
         p.standardError = FileHandle.nullDevice
         p.terminationHandler = { [weak self] proc in
             let size = (try? FileManager.default.attributesOfItem(atPath: path)[.size] as? Int64) ?? 0
-            self?.log?("sound: preview \(proc.terminationStatus == 0 ? "ready" : "stopped") · \(size / 1_000_000) MB temp file")
+            self?.log?("sound: preview \(proc.terminationStatus == 0 ? "ready" : "stopped") | \(size / 1_000_000) MB temp file")
         }
         do { try p.run() } catch { log("sound: could not extract audio preview: \(error)"); return }
         setpriority(PRIO_PROCESS, id_t(p.processIdentifier), 15)   // never compete with the encoder

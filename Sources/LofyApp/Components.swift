@@ -11,13 +11,14 @@ struct Panel<Content: View>: View {
         let th = themes.theme
         VStack(alignment: .leading, spacing: 3) {
             HStack {
-                Text(th.label(title)).font(th.font(9)).foregroundColor(th.dim)
+                Text(th.label(title)).font(th.font(9)).foregroundColor(th.dim).lineLimit(1)
                 Spacer()
-                Text(value).font(th.font(10)).foregroundColor(th.accent)
+                Text(value).font(th.font(10)).monospacedDigit().foregroundColor(th.accent).lineLimit(1).fixedSize()
             }
             content
         }
         .padding(.horizontal, 8).padding(.vertical, 5)
+        .frame(maxHeight: .infinity, alignment: .top)
         .overlay(Rectangle().stroke(th.border, lineWidth: 1))
     }
 }
@@ -77,7 +78,7 @@ struct Sparkline: View {
     let values: [Double]
     let minV: Double
     let maxV: Double
-    var ref: Double? = nil            // dashed reference line (cap, target)
+    var ref: Double? = nil            // reference line (cap, target)
     let lastAt: Date
     let active: Bool
     var tick: Double = 0.5            // expected seconds between samples
@@ -85,7 +86,7 @@ struct Sparkline: View {
 
     var body: some View {
         let th = themes.theme
-        TimelineView(.animation(minimumInterval: nil, paused: !active)) { tl in
+        TimelineView(.animation(minimumInterval: 1.0 / 10, paused: !active)) { tl in
             Canvas { ctx, size in
                 let w = size.width, h = size.height
                 func y(_ v: Double) -> CGFloat {
@@ -98,7 +99,7 @@ struct Sparkline: View {
                 }
                 if let r = ref {
                     var p = Path(); p.move(to: CGPoint(x: 0, y: y(r))); p.addLine(to: CGPoint(x: w, y: y(r)))
-                    ctx.stroke(p, with: .color(th.accent2), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    ctx.stroke(p, with: .color(th.accent2.opacity(0.55)), lineWidth: 1)
                 }
                 let vs = Array(values.suffix(n))
                 guard vs.count > 1 else { return }
@@ -122,32 +123,106 @@ struct Sparkline: View {
                 area.addLine(to: CGPoint(x: pts[0].x, y: h))
                 area.closeSubpath()
                 ctx.clip(to: Path(CGRect(origin: .zero, size: size)))
-                ctx.fill(area, with: .linearGradient(Gradient(colors: [th.accent.opacity(0.28), th.accent.opacity(0.02)]),
-                                                     startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 0, y: h)))
-                ctx.stroke(line, with: .color(th.accent),
-                           style: StrokeStyle(lineWidth: th.lineWidth, lineCap: .round, lineJoin: .round))
+                ctx.fill(area, with: .color(th.accent.opacity(0.5)))     // flat half colour, no outline
             }
         }
     }
 }
 
+/// One segmented meter per core. A new measurement arrives once a second; segments then light up or go out one by one
+/// over that second, always whole. Core Animation does the steps (redrawing frame by frame here cost about ten times more).
 struct CoreBars: View {
     @EnvironmentObject var themes: ThemeStore
     let cores: [Double]
-
     var body: some View {
-        let th = themes.theme
-        GeometryReader { geo in
-            HStack(alignment: .bottom, spacing: 3) {
-                ForEach(Array(cores.enumerated()), id: \.offset) { _, v in
-                    // minimum 2 px so an idle core is still visible as a bar (the height above that is the real load)
-                    Rectangle().fill(v > 0.6 ? th.accent : th.cellDone)
-                        .frame(height: max(2, geo.size.height * CGFloat(v)))
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .animation(.linear(duration: 0.45), value: cores)
+        CoreMeters(cores: cores, lit: NSColor(themes.theme.accent).cgColor, unlit: NSColor(themes.theme.cellTodo).cgColor)
+    }
+}
+
+private struct CoreMeters: NSViewRepresentable {
+    let cores: [Double]
+    let lit: CGColor, unlit: CGColor
+    func makeNSView(context: Context) -> CoreMetersView { CoreMetersView() }
+    func updateNSView(_ v: CoreMetersView, context: Context) { v.show(cores, lit: lit, unlit: unlit) }
+}
+
+private final class CoreMetersView: NSView {
+    private let segs = 20
+    private var columns: [(off: CAShapeLayer, on: CAShapeLayer, mask: CALayer)] = []
+    private var values: [Double] = []
+
+    override init(frame: NSRect) { super.init(frame: frame); wantsLayer = true }
+    required init?(coder: NSCoder) { fatalError() }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }      // clicks fall through: the window stays draggable
+
+    func show(_ new: [Double], lit: CGColor, unlit: CGColor) {
+        if columns.count != new.count { rebuild(new.count) }
+        let changed = new != values
+        values = new
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for c in columns { c.off.fillColor = unlit; c.on.fillColor = lit }
+        CATransaction.commit()
+        if changed { apply(animated: true) }
+    }
+
+    private func rebuild(_ count: Int) {
+        columns.forEach { $0.off.removeFromSuperlayer(); $0.on.removeFromSuperlayer() }
+        columns = (0..<count).map { _ in
+            let off = CAShapeLayer(), on = CAShapeLayer(), mask = CALayer()
+            mask.backgroundColor = .black
+            mask.anchorPoint = .zero
+            on.mask = mask
+            layer?.addSublayer(off); layer?.addSublayer(on)
+            return (off, on, mask)
+        }
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        guard !columns.isEmpty else { return }
+        let gapX: CGFloat = 3
+        let w = (bounds.width - CGFloat(columns.count - 1) * gapX) / CGFloat(columns.count)
+        let h = (bounds.height - CGFloat(segs - 1)) / CGFloat(segs)
+        let path = CGMutablePath()
+        for i in 0..<segs { path.addRect(CGRect(x: 0, y: CGFloat(i) * (h + 1), width: w, height: h)) }
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for (n, c) in columns.enumerated() {
+            let frame = CGRect(x: CGFloat(n) * (w + gapX), y: 0, width: w, height: bounds.height)
+            c.off.frame = frame; c.on.frame = frame
+            c.off.path = path; c.on.path = path
+            c.mask.position = .zero
+        }
+        CATransaction.commit()
+        apply(animated: false)
+    }
+
+    /// Height that ends exactly on the top of the n-th segment: a segment is either lit or not, never partly.
+    private func height(_ n: Int) -> CGFloat {
+        let h = (bounds.height - CGFloat(segs - 1)) / CGFloat(segs)
+        return CGFloat(n) * (h + 1) - 0.5
+    }
+
+    private func apply(animated: Bool) {
+        for (c, v) in zip(columns, values) {
+            let count = min(segs, max(1, Int((v * Double(segs)).rounded())))     // an idle core keeps one block
+            let shownHeight = c.mask.presentation()?.bounds.height ?? c.mask.bounds.height
+            let h = (bounds.height - CGFloat(segs - 1)) / CGFloat(segs)
+            let previous = min(segs, max(1, Int(((shownHeight + 0.5) / (h + 1)).rounded())))
+            let width = c.on.bounds.width
+            CATransaction.begin(); CATransaction.setDisableActions(true)
+            c.mask.bounds = CGRect(x: 0, y: 0, width: width, height: height(count))
+            CATransaction.commit()
+            c.mask.removeAnimation(forKey: "steps")
+            guard animated, previous != count else { continue }
+            // one whole segment after the other, spread over the second
+            let path = Array(stride(from: previous, through: count, by: count > previous ? 1 : -1))
+            let a = CAKeyframeAnimation(keyPath: "bounds")
+            a.calculationMode = .discrete
+            a.values = path.map { NSValue(rect: NSRect(x: 0, y: 0, width: width, height: height($0))) }
+            a.keyTimes = (0...path.count).map { NSNumber(value: Double($0) / Double(path.count)) }
+            a.duration = 1
+            c.mask.add(a, forKey: "steps")
         }
     }
 }
@@ -185,7 +260,7 @@ struct ThemedScrollView<Content: View>: View {
                     let thumbH = max(18, viewH * viewH / metrics.height)
                     let travel = max(1, metrics.height - viewH)
                     let frac = min(1, max(0, metrics.offset / travel))
-                    RoundedRectangle(cornerRadius: th.scrollWidth / 2)
+                    Rectangle()
                         .fill(th.scrollThumb)
                         .frame(width: th.scrollWidth, height: thumbH)
                         .offset(y: frac * (viewH - thumbH))
@@ -193,6 +268,25 @@ struct ThemedScrollView<Content: View>: View {
                         .allowsHitTesting(false)
                 }
             }
+        }
+    }
+}
+
+/// The app's own icon, so the title bar and the Dock show exactly the same drawing.
+/// (An app icon image carries a transparent border of about 10% per side, hence the frame larger than the mark.)
+struct AppMark: View {
+    var body: some View {
+        Image(nsImage: NSApp.applicationIconImage).resizable().interpolation(.high).frame(width: 26, height: 26).frame(height: 20)
+    }
+}
+
+struct Brand: View {
+    @EnvironmentObject var themes: ThemeStore
+    var body: some View {
+        let th = themes.theme
+        HStack(spacing: 8) {
+            AppMark()
+            Text("LOFY This").font(th.font(14, .bold)).foregroundColor(th.accent)
         }
     }
 }

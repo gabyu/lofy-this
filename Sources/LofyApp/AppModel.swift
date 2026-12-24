@@ -54,9 +54,7 @@ final class AppModel: ObservableObject {
     @Published var resultText = ""
     @Published var outputPath: String?
     // sound (playback settings, not encode settings: they stay live while encoding)
-    @Published var volume = 0.5
     @Published var muted = false
-    @Published var soundChar: SoundCharacter = .wall
     @Published var meterAlive = false
     let sound = SoundEngine()
     private var lastPressure = 0.3
@@ -64,6 +62,7 @@ final class AppModel: ObservableObject {
     private var job: EncodeJob?
     private var prevOut = 0.0, prevSize = 0.0
     private let cpu = CPUSampler()
+    private var cpuTick = 0
     private var timer: Timer?
     private var logHandle: FileHandle?
     private let started = Date()
@@ -71,14 +70,13 @@ final class AppModel: ObservableObject {
     init() {
         openLogFile()
         let d = UserDefaults.standard
-        volume = d.object(forKey: "soundVolume") as? Double ?? 0.6
-        muted = d.object(forKey: "soundMuted") as? Bool ?? false
-        soundChar = SoundCharacter(rawValue: d.string(forKey: "soundCharacter") ?? "") ?? .wall
-        sound.setCharacter(soundChar)
-        sound.setOutput(volume: volume, muted: muted)
+        muted = d.bool(forKey: "soundMuted")
+        sound.setCharacter(.wall)
+        sound.setOutput(volume: Self.monitorVolume, muted: muted)
         timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             guard let self = self else { return }
-            self.cores = self.cpu.sample()
+            self.cpuTick += 1
+            if self.cpuTick % 2 == 0 { self.cores = self.cpu.sample() }     // once a second
             self.thermal = ProcessInfo.processInfo.thermalState.rawValue
         }
         if (try? Tools.locate("ffmpeg")) == nil {
@@ -118,7 +116,12 @@ final class AppModel: ObservableObject {
         probe = p
         startSourceScan(p)
         let v = p.video
-        addLog("ffprobe: \(v.width)x\(v.height) \(String(format: "%.3f", v.fps)) fps \(v.codec) · \(p.audio.count) audio · \(p.subtitles.count) subs · \(Format.clock(p.durationSeconds)) · \(p.sizeBytes / 1_000_000) MB", .notable)
+        addLog("ffprobe: \(v.width)x\(v.height) \(String(format: "%.3f", v.fps)) fps \(v.codec) | \(p.audio.count) audio | \(p.subtitles.count) subs | \(Format.clock(p.durationSeconds)) | \(p.sizeBytes / 1_000_000) MB", .notable)
+        addLog("video #\(v.index) | \(v.codec) | \(v.width)x\(v.height) | \(v.pixFmt)\(v.isHDR ? " | HDR" : "")", .dim)
+        for a in p.audio {
+            addLog("audio #\(a.index) | \(a.language ?? "?") | \(a.codec) | \(a.channels) ch | \(a.sampleRate) Hz", .dim)
+        }
+        for s in p.subtitles { addLog("subtitle #\(s.index) | \(s.language ?? "?") | \(s.codec)", .dim) }
         // MP4 in means MP4 / H.264 out, no choice.
         if p.isMP4Family { choose(.h264) } else { stage = .pickFormat }
     }
@@ -133,7 +136,7 @@ final class AppModel: ObservableObject {
         if let plan = plan {
             for w in plan.warnings { addLog(w, .warning) }
             for n in plan.notes { addLog(n, .dim) }
-            addLog("plan: \(f.label) preset \(plan.preset) crf \(plan.crf) · video cap \(Int(plan.videoKbps)) kbps · target \(plan.targetBytes / 1_000_000) MB", .notable)
+            addLog("plan: \(f.label) preset \(plan.preset) crf \(plan.crf) | video cap \(Int(plan.videoKbps)) kbps | target \(plan.targetBytes / 1_000_000) MB", .notable)
         }
     }
 
@@ -203,11 +206,13 @@ final class AppModel: ObservableObject {
         return sourceSlice.map { $0 * r }
     }
 
+    private var lastMilestone = 0
+
     private func resetLive() {
         fps = []; bitrate = []; projectedGB = []; pct = 0; etaText = "--:--:--"; speed = 0
         outSeconds = 0; totalSize = 0; prevOut = 0; prevSize = 0
         sliceOut = [Double](repeating: 0, count: AppModel.sliceCount)
-        resultText = ""; outputPath = nil
+        resultText = ""; outputPath = nil; lastMilestone = 0
     }
 
     func start(replacing: Bool = false) {
@@ -222,8 +227,11 @@ final class AppModel: ObservableObject {
             addLog("delete or rename it, then press start again", .warning)
             return
         }
+        addLog("source: \(probe.path)", .dim)
+        addLog("output: \(job.finalPath)", .dim)
+        addLog("tools: \((try? Tools.locate("ffmpeg")) ?? "ffmpeg not found") | \(ProcessInfo.processInfo.activeProcessorCount) cores | safety margin \(Int(plan.marginFraction * 100))%", .dim)
         addLog("ffmpeg " + plan.ffmpegArgs.joined(separator: " "), .dim)
-        addLog("start · threads \(plan.threads) · power \(plan.options.power.rawValue) · idle sleep blocked", .system)
+        addLog("start | threads \(plan.threads) | power \(plan.options.power.rawValue) | idle sleep blocked", .system)
         stage = .encoding
         lastSampleAt = Date()
         meterAlive = true
@@ -265,18 +273,13 @@ final class AppModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak self] in self?.meterAlive = false }
     }
 
-    func setVolume(_ v: Double) { volume = min(1, max(0, v)); if volume > 0 { muted = false }; saveSound() }
-    func toggleMute() { muted.toggle(); saveSound() }
-    func nextSoundCharacter() {
-        soundChar = soundChar.next
-        sound.setCharacter(soundChar)
-        addLog("sound character: \(soundChar.rawValue) · \(soundChar.blurb)", .system)
-        saveSound()
-    }
-    private func saveSound() {
-        sound.setOutput(volume: volume, muted: muted)
-        let d = UserDefaults.standard
-        d.set(volume, forKey: "soundVolume"); d.set(muted, forKey: "soundMuted"); d.set(soundChar.rawValue, forKey: "soundCharacter")
+    /// Loudness of the sound heard while compressing. Fixed; never applied to the output file.
+    static let monitorVolume = 0.6
+
+    func toggleMute() {
+        muted.toggle()
+        sound.setOutput(volume: Self.monitorVolume, muted: muted)
+        UserDefaults.standard.set(muted, forKey: "soundMuted")
     }
 
     private func finished(job: EncodeJob, failure: Error?, elapsed: TimeInterval) {
@@ -299,15 +302,17 @@ final class AppModel: ObservableObject {
         case .over(let excess):
             overTarget = true
             if SizeGuard.retryMargin(actual: size, target: job.plan.targetBytes, previousMargin: job.plan.marginFraction) != nil {
-                verdict = String(format: "OVER TARGET by %.1f%% · retry tighter ≈ %@", excess * 100, Format.clock(elapsed))
+                verdict = String(format: "OVER TARGET by %.1f%% | retry tighter ≈ %@", excess * 100, Format.clock(elapsed))
             } else {
-                verdict = String(format: "OVER TARGET by %.1f%% · needs a lower resolution", excess * 100)
+                verdict = String(format: "OVER TARGET by %.1f%% | needs a lower resolution", excess * 100)
                 overTarget = false      // tightening alone cannot fix it: no retry button
             }
         }
-        resultText = "\(Format.gb(Double(size))) GB · \(verdict) · \(Format.clock(elapsed))"
-        addLog("done: \(job.finalPath) · \(resultText)", .notable)
+        resultText = "\(Format.gb(Double(size))) GB | \(verdict) | \(Format.clock(elapsed))"
+        addLog("done: \(job.finalPath) | \(resultText)", .notable)
         if overTarget { addLog("the file is kept as is. \"retry tighter\" re-encodes with a lower cap and swaps it in only if it completes.", .warning) }
+        addLog(String(format: "source %.1f MB -> output %.1f MB | average speed x%.2f", Double(probe?.sizeBytes ?? 0) / 1e6,
+                      Double(size) / 1e6, elapsed > 0 ? (plan?.durationSeconds ?? 0) / elapsed : 0), .notable)
         pct = 100
         stage = .done
         if Chord.enabled { ChordPlayer.shared.play() }
@@ -358,8 +363,15 @@ final class AppModel: ObservableObject {
         if bitrate.count > 120 { bitrate.removeFirst(bitrate.count - 120) }
         if projectedGB.count > 120 { projectedGB.removeFirst(projectedGB.count - 120) }
         lastSampleAt = Date()
-        addLog(String(format: "frame=%d fps=%.1f size=%.1fMiB time=%@ bitrate=%.0fkbps speed=%.2fx",
-                      s.frame, s.fps, Double(s.totalSize) / 1_048_576, Format.clock(s.outTimeSeconds), s.bitrateKbps, s.speed), .dim, quiet: true)
+        addLog(String(format: "frame %d | %.1f fps | %.1f MiB | at %@ | %.0f kbps | x%.2f",
+                      s.frame, s.fps, Double(s.totalSize) / 1_048_576, Format.clock(s.outTimeSeconds), s.bitrateKbps, s.speed), .dim)
+        let step = Int(pct / 10)
+        if step > lastMilestone && step < 10 {
+            lastMilestone = step
+            addLog(String(format: "%d%% done | %.1f MB written | projected %.2f GB | ETA %@ | thermal %@",
+                          step * 10, totalSize / 1e6, projectedGB.last ?? 0, etaText,
+                          ["nominal", "fair", "serious", "critical"][min(3, max(0, thermal))]), .notable)
+        }
     }
 
     /// Spreads the bytes written between two progress ticks over the slices they cover.

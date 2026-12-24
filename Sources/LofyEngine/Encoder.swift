@@ -108,7 +108,7 @@ public final class EncodeJob {
 
         // Keep the Mac awake while encoding.
         let activity = ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled, .userInitiated],
-                                                             reason: "Lofy This! encoding")
+                                                             reason: "LOFY This encoding")
         defer { ProcessInfo.processInfo.endActivity(activity) }
 
         try p.run()

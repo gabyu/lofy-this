@@ -37,7 +37,7 @@ struct TitleBar: View {
     var body: some View {
         let th = themes.theme
         HStack {
-            Text("▪ " + th.label("Lofy This!")).font(th.font(14, .bold)).foregroundColor(th.accent)
+            Brand()
             Spacer()
             Text(right).font(th.font(10)).foregroundColor(th.dim)
             QuitButton()
@@ -52,12 +52,12 @@ struct DropScreen: View {
     var body: some View {
         let th = themes.theme
         VStack(spacing: 12) {
-            TitleBar(right: "theme: \(th.name) · ⌘T to change")
+            TitleBar(right: "theme: \(th.name) | ⌘T to change")
             ZStack {
                 Rectangle().stroke(targeted ? th.accent : th.dimmer, style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
                 VStack(spacing: 12) {
                     Text(th.label("drop a film here")).font(th.font(22, .medium)).foregroundColor(th.accent)
-                    Text("mp4 or mkv · everything stays on this Mac").font(th.font(12)).foregroundColor(th.dim)
+                    Text("mp4 or mkv | everything stays on this Mac").font(th.font(12)).foregroundColor(th.dim)
                     OutlineButton(title: "open a file…") { model.openPanel() }
                 }
             }
@@ -73,12 +73,12 @@ struct FormatScreen: View {
         let th = themes.theme
         let p = model.probe
         VStack(spacing: 12) {
-            TitleBar(right: "step 1 / 2 · choose output format")
+            TitleBar(right: "step 1 / 2 | choose output format")
             if let p = p {
                 HStack(alignment: .center, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(URL(fileURLWithPath: p.path).lastPathComponent).font(th.font(13)).foregroundColor(th.accent).lineLimit(1)
-                        Text("\(Format.clock(p.durationSeconds)) · \(p.video.width)x\(p.video.height) · \(p.sizeBytes / 1_000_000) MB · \(p.audio.count) audio · \(p.subtitles.count) subtitles")
+                        Text("\(Format.clock(p.durationSeconds)) | \(p.video.width)x\(p.video.height) | \(p.sizeBytes / 1_000_000) MB | \(p.audio.count) audio | \(p.subtitles.count) subtitles")
                             .font(th.font(11)).foregroundColor(th.dim)
                     }
                     Spacer()
@@ -94,12 +94,12 @@ struct FormatScreen: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 12) {
                 pad(.h264, "mp4", "H.264", "Plays on everything.\nTarget under 2.5 GB.")
-                pad(.h265, "mkv", "H.265 · 10-bit", "Good balance.\nTarget under 2 GB.")
+                pad(.h265, "mkv", "H.265 | 10-bit", "Good balance.\nTarget under 2 GB.")
                 pad(.av1, "mkv", "AV1", "Needs recent players.\nTarget under 2 GB.")
             }
             HStack {
                 OutlineButton(title: "back", color: th.dim) { model.reset() }
-                Text("track picker: all tracks are kept in this version").font(th.font(10)).foregroundColor(th.dimmer)
+                Text("audio and subtitle tracks: choose them on the next screen").font(th.font(10)).foregroundColor(th.dimmer)
                 Spacer()
             }
         }.padding(.horizontal, 18).padding(.vertical, 14)

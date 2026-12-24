@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         w.isMovableByWindowBackground = true          // no title bar: drag from the background
         w.hasShadow = true
         w.isReleasedWhenClosed = false
-        w.title = "Lofy This!"                        // shown by the Dock and Cmd-Tab
+        w.title = "LOFY This"                        // shown by the Dock and Cmd-Tab
         w.contentView = NSHostingView(rootView: RootView().environmentObject(model).environmentObject(themes))
         w.setContentSize(NSSize(width: 1060, height: 440))
         w.center()
@@ -55,7 +55,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func openFile() { model.openPanel() }
     @objc func nextTheme() { themes.next() }
     @objc func toggleChord() { Chord.enabled.toggle() }
-    @objc func nextSound() { model.nextSoundCharacter() }
     @objc func toggleMute() { model.toggleMute() }
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleChord) { item.state = Chord.enabled ? .on : .off }
@@ -75,17 +74,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             let item = NSMenuItem(); main.addItem(item)
             let m = NSMenu(title: title); item.submenu = m; return m
         }
-        let app = submenu("Lofy This!")
-        add(app, "Hide Lofy This!", #selector(NSApplication.hide(_:)), "h")
+        let app = submenu("LOFY This")
+        add(app, "Hide LOFY This", #selector(NSApplication.hide(_:)), "h")
         add(app, "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
         app.addItem(.separator())
-        add(app, "Quit Lofy This!", #selector(NSApplication.terminate(_:)), "q")
+        add(app, "Quit LOFY This", #selector(NSApplication.terminate(_:)), "q")
         let file = submenu("File")
         add(file, "Open…", #selector(openFile), "o", target: self)
         let view = submenu("View")
         add(view, "Next Theme", #selector(nextTheme), "t", target: self)
         add(view, "Play Chord When Done", #selector(toggleChord), "", target: self)
-        add(view, "Next Sound Character", #selector(nextSound), "s", [.command, .option], target: self)
         add(view, "Mute Sound", #selector(toggleMute), "m", [.command, .option], target: self)
         let win = submenu("Window")
         add(win, "Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")

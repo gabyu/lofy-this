@@ -3,7 +3,7 @@ import LofyEngine
 
 func usage() -> Never {
     print("""
-    lofy: command-line front end of the Lofy This! engine (milestone 2)
+    lofy: command-line front end of the LOFY This engine (milestone 2)
 
       lofy probe <file>
       lofy plan   <file> --format h264|h265|av1 [--crf N] [--slow] [--half] [--target-mb N]
