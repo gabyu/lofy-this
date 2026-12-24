@@ -215,4 +215,14 @@ final class EngineTests: XCTestCase {
         XCTAssertGreaterThan(none.videoKbps, all.videoKbps, "freed bits go to the video")
         XCTAssertTrue(none.warnings.contains { $0.contains("silent") })
     }
+
+    /// Regression: an 8 s file gave a 2.4 Gbit/s cap and ffmpeg refused to start ("maxrate out of range").
+    func testShortSourceCapStaysInEncoderRange() {
+        var p = filmProbe(); p.durationSeconds = 8
+        for f in OutputFormat.allCases {
+            let plan = Planner.plan(probe: p, options: EncodeOptions(format: f), output: "o")
+            XCTAssertLessThanOrEqual(plan.videoKbps, f.maxVideoKbps)
+            XCTAssertLessThan(plan.videoKbps * 2 * 1000, Double(Int32.max), "bufsize (twice the cap, in bit/s) must fit 32 bits")
+        }
+    }
 }

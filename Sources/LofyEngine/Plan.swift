@@ -38,6 +38,9 @@ public enum OutputFormat: String, CaseIterable {
         case .av1: return 0.15
         }
     }
+    /// Highest video cap the encoder accepts (or could ever need). A very short source makes the size budget
+    /// astronomically large; ffmpeg counts in 32-bit bit/s and SVT-AV1 stops at 100 Mbit/s.
+    public var maxVideoKbps: Double { self == .av1 ? 100_000 : 500_000 }
     /// Hard size target for a typical film, bytes.
     public var targetBytes: Int64 {
         switch self {
@@ -166,6 +169,7 @@ public enum Planner {
             warnings.append("Video budget is only \(Int(max(videoKbps, 0))) kbps: too low for this duration. Consider downscaling.")
             videoKbps = max(videoKbps, 200)
         }
+        videoKbps = min(videoKbps, f.maxVideoKbps)
         // Never ask for more than the source gives.
         let sourceKbps = Double(probe.sizeBytes) * 8 / probe.durationSeconds / 1000
         if sourceKbps < videoKbps + audioKbpsTotal {
