@@ -3,13 +3,27 @@
 # LOFY This
 
 A small native macOS video compressor. Drop a film, pick a format, get a much smaller file, and listen to it being
-squeezed. It uses your own `ffmpeg`; nothing is bundled and nothing leaves your machine.
+squeezed. It uses your own `ffmpeg` (not bundled). Your films never leave your machine; the only network access is
+the app asking GitHub whether a newer version exists.
 
 **Status: early work in progress.** It works, but it has been tested on very few films. Keep your originals.
 
 ![LOFY This compressing a test clip, dark theme](screenshots/dark.png)
 
 ![The same screen, light theme](screenshots/light.png)
+
+## Download
+
+For Apple Silicon Macs with macOS 14 or newer.
+
+1. Install `ffmpeg` with [Homebrew](https://brew.sh): `brew install ffmpeg`
+2. Get `LOFY-This-x.y.z.zip` from the [latest release](https://github.com/gabyu/lofy-this/releases/latest), unzip it
+   and move **LOFY This** to Applications.
+3. The app is not notarised by Apple, so macOS blocks it the first time. Try to open it once, then go to
+   System Settings, Privacy & Security, and click **Open Anyway**.
+
+The app then checks for new versions by itself (or use **Check for Updates…** in its menu). Updates are signed, and
+the app refuses a download whose signature does not match.
 
 ## Build it
 
@@ -27,8 +41,7 @@ open 'dist/LOFY This.app'
 
 Stuck? Paste [BUILD_WITH_AI.md](BUILD_WITH_AI.md) into an AI coding assistant.
 
-The app is signed ad hoc only (not notarised by Apple). An app you build yourself opens normally. A copy downloaded
-from somewhere else may be blocked by macOS; allow it in System Settings, Privacy & Security.
+An app you build yourself opens normally.
 
 ## What it does
 
@@ -72,4 +85,5 @@ swift build
 ## Licence
 
 [MIT](LICENSE). This covers the code here. `ffmpeg` and its encoders (x264 and x265 are GPL) are not included;
-you install them yourself under their own licences.
+you install them yourself under their own licences. The app includes [Sparkle](https://sparkle-project.org) for
+updates, under its MIT licence.

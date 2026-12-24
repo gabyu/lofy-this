@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Sparkle
 import LofyEngine
 
 /// Borderless windows refuse key status by default; without this the window cannot take keyboard focus.
@@ -62,6 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return true
     }
 
+    /// Sparkle reads the feed address and public key from Info.plist, so it only runs from the built app bundle.
+    private let updater: SPUStandardUpdaterController? = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") == nil
+        ? nil : SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+
     private func buildMenu() {
         let main = NSMenu()
         func add(_ menu: NSMenu, _ title: String, _ sel: Selector?, _ key: String, _ mods: NSEvent.ModifierFlags = [.command], target: AnyObject? = nil) {
@@ -77,6 +82,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let app = submenu("LOFY This")
         add(app, "Hide LOFY This", #selector(NSApplication.hide(_:)), "h")
         add(app, "Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option])
+        if let updater = updater {
+            add(app, "Check for Updates…", #selector(SPUStandardUpdaterController.checkForUpdates(_:)), "", target: updater)
+        }
         app.addItem(.separator())
         add(app, "Quit LOFY This", #selector(NSApplication.terminate(_:)), "q")
         let file = submenu("File")
