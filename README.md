@@ -1,0 +1,67 @@
+# Lofy This!
+
+A small native macOS video compressor. Drop a film, pick a format, get a much smaller file, and listen to it being
+squeezed. It uses your own `ffmpeg`; nothing is bundled and nothing leaves your machine.
+
+**Status: early work in progress.** It works, but it has been tested on very few films. Keep your originals.
+
+## Build it
+
+You need macOS 14 or newer, Xcode 16 or newer (or the Command Line Tools with Swift 6), and [Homebrew](https://brew.sh).
+
+```bash
+git clone https://github.com/gabyu/lofy-this.git
+cd lofy-this
+scripts/setup.sh
+open 'dist/Lofy This!.app'
+```
+
+`scripts/setup.sh` checks your tools, asks before installing `ffmpeg`, and builds the app.
+`scripts/setup.sh --check` only reports. Keep the single quotes around the app name: zsh treats `!` specially.
+
+Stuck? Paste [BUILD_WITH_AI.md](BUILD_WITH_AI.md) into an AI coding assistant.
+
+The app is signed ad hoc only (not notarised by Apple). An app you build yourself opens normally. A copy downloaded
+from somewhere else may be blocked by macOS; allow it in System Settings, Privacy & Security.
+
+## What it does
+
+| Output | File name | Size target for a film |
+|---|---|---|
+| MP4 H.264 | `<name>.lofy.mp4` | under 2.5 GB |
+| MKV H.265 10-bit | `<name>.lofy.h265.mkv` | under 2.0 GB |
+| MKV AV1 | `<name>.lofy.av1.mkv` | under 2.0 GB |
+
+- An MP4 source gives MP4 H.264; other sources let you choose.
+- Audio and subtitle tracks are all kept unless you untick them (the "tracks" button). Audio is re-encoded to AAC
+  without downmixing. MP4 cannot hold image subtitles, so those are left out there.
+- Live graphs show real measurements: speed, bitrate, projected size, CPU cores, where the bits go along the film.
+- Sound of compression: the film's own audio, muffled, following the part being encoded. Mute or lower it any time.
+- The source file is never modified. The output is written to a temporary `.part` file and renamed when complete.
+
+## About the size target
+
+The video bitrate is capped from the duration, the target and the other tracks, minus a safety margin. A cap is
+**not a hard guarantee**, so the result is checked at the end. If it is over, "retry tighter" encodes again with a
+lower cap, and replaces the first file only when the second one is complete.
+
+## Known limits
+
+- No HDR handling yet: check the colours of HDR sources.
+- No downscaling yet: a long 4K film squeezed to 2 GB loses visible quality.
+- Default quality settings come from a very small benchmark.
+
+## Command line
+
+```bash
+swift build
+.build/debug/lofy probe  movie.mkv
+.build/debug/lofy encode movie.mkv --format h265 [--slow] [--half] [--drop 2,3] [--guarantee]
+```
+
+`--drop` takes the track numbers shown by `probe`. `swift test` runs the tests (needs Xcode).
+
+## Licence
+
+[MIT](LICENSE). This covers the code here. `ffmpeg` and its encoders (x264 and x265 are GPL) are not included;
+you install them yourself under their own licences.

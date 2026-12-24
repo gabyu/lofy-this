@@ -1,0 +1,14 @@
+.build/
+.swiftpm/
+*.xcodeproj
+xcuserdata/
+DerivedData/
+.DS_Store
+*.lofy.*
+*.part
+fixtures/local/
+benchmark/local/
+.env*
+dist/
+.build-ui/
+.LOCK
