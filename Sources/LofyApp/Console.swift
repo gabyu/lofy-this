@@ -32,7 +32,7 @@ struct HeaderBar: View {
     var subtitle: String {
         guard let p = model.probe, let plan = model.plan else { return "" }
         let name = URL(fileURLWithPath: p.path).lastPathComponent
-        return "\(name) → \(plan.options.format.label) | < \(String(format: "%.1f", Double(plan.targetBytes) / 1e9)) GB"
+        return "\(name) → \(plan.options.format.label) | < \(Format.size(Double(plan.targetBytes)))"
     }
 
     @ViewBuilder var right: some View {
@@ -133,7 +133,7 @@ struct GraphRow: View {
                 Sparkline(values: model.bitrate, minV: 0, maxV: max(min(cap, srcKbps * 1.5) * 1.3, (model.bitrate.max() ?? 0) * 1.1),
                           ref: cap, lastAt: model.lastSampleAt, active: model.isEncoding)
             }
-            Panel(title: "size proj", value: proj > 0 ? String(format: "%.2f GB", proj) : "–") {
+            Panel(title: "size proj", value: proj > 0 ? Format.size(proj * 1e9) : "–") {
                 VStack(alignment: .leading, spacing: 3) {
                     Sparkline(values: model.projectedGB, minV: 0, maxV: max(targetGB * 1.3, (model.projectedGB.max() ?? 0) * 1.1),
                               ref: targetGB, lastAt: model.lastSampleAt, active: model.isEncoding)
@@ -156,7 +156,7 @@ struct GraphRow: View {
 
     func ratioText(src: Double, proj: Double) -> String {
         guard proj > 0, src > 0 else { return "ratio –" }
-        return String(format: "ratio %.1f:1 | saves ~%.1f GB", src / (proj * 1e9), (src - proj * 1e9) / 1e9)
+        return String(format: "ratio %.1f:1 | saves ~", src / (proj * 1e9)) + Format.size(max(0, src - proj * 1e9))
     }
 }
 

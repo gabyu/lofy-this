@@ -41,4 +41,8 @@ enum Format {
         return String(format: "%d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
     }
     static func gb(_ bytes: Double) -> String { String(format: "%.2f", bytes / 1e9) }
+    /// With its unit: MB below 1 GB, so the small targets of short videos stay readable.
+    static func size(_ bytes: Double) -> String {
+        bytes < 1e9 ? String(format: "%.0f MB", bytes / 1e6) : String(format: "%.2f GB", bytes / 1e9)
+    }
 }

@@ -136,7 +136,7 @@ final class AppModel: ObservableObject {
         if let plan = plan {
             for w in plan.warnings { addLog(w, .warning) }
             for n in plan.notes { addLog(n, .dim) }
-            addLog("plan: \(f.label) preset \(plan.preset) crf \(plan.crf) | video cap \(Int(plan.videoKbps)) kbps | target \(plan.targetBytes / 1_000_000) MB", .notable)
+            addLog("plan: \(f.label) preset \(plan.preset) crf \(plan.crf) | video cap \(Int(plan.videoKbps)) kbps | target \(Format.size(Double(plan.targetBytes)))", .notable)
         }
     }
 
@@ -304,11 +304,11 @@ final class AppModel: ObservableObject {
             if SizeGuard.retryMargin(actual: size, target: job.plan.targetBytes, previousMargin: job.plan.marginFraction) != nil {
                 verdict = String(format: "OVER TARGET by %.1f%% | retry tighter ≈ %@", excess * 100, Format.clock(elapsed))
             } else {
-                verdict = String(format: "OVER TARGET by %.1f%% | needs a lower resolution", excess * 100)
+                verdict = String(format: "OVER TARGET by %.1f%% | tightening cannot fix it", excess * 100)
                 overTarget = false      // tightening alone cannot fix it: no retry button
             }
         }
-        resultText = "\(Format.gb(Double(size))) GB | \(verdict) | \(Format.clock(elapsed))"
+        resultText = "\(Format.size(Double(size))) | \(verdict) | \(Format.clock(elapsed))"
         addLog("done: \(job.finalPath) | \(resultText)", .notable)
         if overTarget { addLog("the file is kept as is. \"retry tighter\" re-encodes with a lower cap and swaps it in only if it completes.", .warning) }
         addLog(String(format: "source %.1f MB -> output %.1f MB | average speed x%.2f", Double(probe?.sizeBytes ?? 0) / 1e6,

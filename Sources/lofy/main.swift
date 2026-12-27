@@ -118,7 +118,7 @@ do {
     var verdict = report(first, plan)
     if case .over = verdict, flag("--guarantee") {
         guard let m = SizeGuard.retryMargin(actual: first.size, target: plan.targetBytes, previousMargin: plan.marginFraction) else {
-            print("cannot reach the target by tightening the cap alone (needs a lower resolution)."); exit(3)
+            print("cannot reach the target by tightening the cap alone (the source is too hard for this size)."); exit(3)
         }
         print(String(format: "retrying with safety margin %.1f%% (first result %.1f MB)", m * 100, Double(first.size) / 1e6))
         options.marginOverride = m

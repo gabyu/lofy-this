@@ -203,6 +203,31 @@ final class EngineTests: XCTestCase {
         XCTAssertNil(SizeGuard.retryMargin(actual: 6_000, target: 2_000, previousMargin: 0.03), "3x over cannot be fixed by tightening")
     }
 
+    func testTargetFollowsDuration() {
+        XCTAssertEqual(OutputFormat.h264.targetBytes(forDuration: 7200), 2_500_000_000)
+        XCTAssertEqual(OutputFormat.h264.targetBytes(forDuration: 10800), 3_750_000_000, "3 h film")
+        XCTAssertEqual(OutputFormat.h265.targetBytes(forDuration: 3600), 1_000_000_000)
+        var p = filmProbe(); p.durationSeconds = 9000
+        XCTAssertEqual(Planner.plan(probe: p, options: EncodeOptions(format: .h264), output: "o").targetBytes, 3_125_000_000)
+    }
+
+    func testLargePicturesAreReducedTo1080p() {
+        func size(_ w: Int, _ h: Int) -> String { let s = Planner.fitted(width: w, height: h); return "\(s.0)x\(s.1)" }
+        XCTAssertEqual(size(3840, 2160), "1920x1080")
+        XCTAssertEqual(size(3840, 1600), "1920x800", "cinema 4K keeps its shape")
+        XCTAssertEqual(size(2048, 1080), "1920x1012", "2K")
+        XCTAssertEqual(size(2560, 1440), "1920x1080")
+        XCTAssertEqual(size(1920, 1080), "1920x1080")
+        XCTAssertEqual(size(1280, 720), "1280x720", "never enlarged")
+        XCTAssertEqual(size(2160, 3840), "1080x1920", "portrait")
+        var p = filmProbe()
+        XCTAssertFalse(Planner.plan(probe: p, options: EncodeOptions(format: .h265), output: "o").ffmpegArgs.contains("-vf"))
+        p.video.width = 3840; p.video.height = 2160
+        let plan = Planner.plan(probe: p, options: EncodeOptions(format: .h265), output: "o")
+        XCTAssertTrue(plan.ffmpegArgs.contains("-vf"))
+        XCTAssertEqual(plan.outputWidth, 1920)
+    }
+
     func testDroppedTracksLeaveMapAndBudget() {
         let subs = [SubtitleInfo(index: 3, codec: "subrip", language: "eng")]
         let all = Planner.plan(probe: filmProbe(subs: subs), options: EncodeOptions(format: .h265, subtitleBytes: [3: 5_000_000]), output: "o")

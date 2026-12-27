@@ -47,9 +47,13 @@ An app you build yourself opens normally.
 
 | Output | File name | Size target for a film |
 |---|---|---|
-| MP4 H.264 | `<name>.lofy.mp4` | under 2.5 GB |
-| MKV H.265 10-bit | `<name>.lofy.h265.mkv` | under 2.0 GB |
-| MKV AV1 | `<name>.lofy.av1.mkv` | under 2.0 GB |
+| MP4 H.264 | `<name>.lofy.mp4` | 2.5 GB |
+| MKV H.265 10-bit | `<name>.lofy.h265.mkv` | 2.0 GB |
+| MKV AV1 | `<name>.lofy.av1.mkv` | 2.0 GB |
+
+The sizes are for a two-hour film and follow the duration: a three-hour film gets one and a half times as much, a
+one-hour film half. Anything larger than 1920x1080 (2K, 4K) is reduced to fit in 1080p; smaller pictures are never
+enlarged.
 
 - An MP4 source gives MP4 H.264; other sources let you choose.
 - Audio and subtitle tracks are all kept unless you untick them (the "tracks" button). Audio is re-encoded to AAC
@@ -69,7 +73,6 @@ lower cap, and replaces the first file only when the second one is complete.
 ## Known limits
 
 - No HDR handling yet: check the colours of HDR sources.
-- No downscaling yet: a long 4K film squeezed to 2 GB loses visible quality.
 - Default quality settings come from a very small benchmark.
 
 ## Command line

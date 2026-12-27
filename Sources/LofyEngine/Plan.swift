@@ -41,12 +41,17 @@ public enum OutputFormat: String, CaseIterable {
     /// Highest video cap the encoder accepts (or could ever need). A very short source makes the size budget
     /// astronomically large; ffmpeg counts in 32-bit bit/s and SVT-AV1 stops at 100 Mbit/s.
     public var maxVideoKbps: Double { self == .av1 ? 100_000 : 500_000 }
-    /// Hard size target for a typical film, bytes.
-    public var targetBytes: Int64 {
+    /// Size target of a film of `referenceSeconds`, bytes. The actual target follows the duration.
+    public static let referenceSeconds: Double = 7200
+    public var referenceTargetBytes: Int64 {
         switch self {
         case .h264: return 2_500_000_000
         case .h265, .av1: return 2_000_000_000
         }
+    }
+    /// Size target for a given duration: proportional to the two-hour reference, longer or shorter.
+    public func targetBytes(forDuration seconds: Double) -> Int64 {
+        Int64((Double(referenceTargetBytes) * max(0, seconds) / Self.referenceSeconds).rounded())
     }
 }
 
@@ -92,6 +97,9 @@ public struct EncodePlan {
     public var overheadKbps: Double
     public var videoKbps: Double
     public var crf: Int
+    /// Picture size of the output: the source's, or reduced to fit 1080p.
+    public var outputWidth: Int = 0
+    public var outputHeight: Int = 0
     public var preset: String
     public var threads: Int
     public var ffmpegArgs: [String]
@@ -112,13 +120,23 @@ public enum Planner {
         }
     }
 
+    /// The largest picture of the same shape that fits in 1920x1080 (1080x1920 for portrait), with even sides.
+    /// A source that already fits is left alone.
+    public static func fitted(width: Int, height: Int) -> (Int, Int) {
+        let (maxW, maxH) = width >= height ? (1920, 1080) : (1080, 1920)
+        guard width > maxW || height > maxH else { return (width, height) }
+        let k = min(Double(maxW) / Double(width), Double(maxH) / Double(height))
+        func even(_ x: Double) -> Int { max(2, Int((x / 2 + 1e-6).rounded(.down)) * 2) }
+        return (even(Double(width) * k), even(Double(height) * k))
+    }
+
     public static func plan(probe: ProbeResult, options: EncodeOptions, output: String,
                             cpuCount: Int = ProcessInfo.processInfo.activeProcessorCount) -> EncodePlan {
         var warnings: [String] = []
         var notes: [String] = []
         let f = options.format
         let duration = options.sampleDuration ?? probe.durationSeconds
-        let target = options.targetBytesOverride ?? f.targetBytes
+        let target = options.targetBytesOverride ?? f.targetBytes(forDuration: duration)
 
         // ---- audio: re-encode every kept track to AAC (aac_at); never downmix silently.
         var audioKbpsTotal = 0.0
@@ -200,6 +218,15 @@ public enum Planner {
                  "-svtav1-params", "mbr=\(b):lp=\(threads)"]
         }
 
+        // ---- anything larger than 1920x1080 (2K, 4K) is reduced to fit inside it, keeping its shape.
+        let (outW, outH) = fitted(width: probe.video.width, height: probe.video.height)
+        if outW != probe.video.width || outH != probe.video.height {
+            // Orientation is read inside the filter: ffmpeg applies a rotation flag before it.
+            v += ["-vf", "scale=w='if(gte(iw,ih),1920,1080)':h='if(gte(iw,ih),1080,1920)'"
+                  + ":force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos"]
+            notes.append("Picture reduced from \(probe.video.width)x\(probe.video.height) to \(outW)x\(outH).")
+        }
+
         var args: [String] = ["-hide_banner", "-y", "-nostdin"]
         if let s = options.sampleStart { args += ["-ss", String(s)] }
         args += ["-i", probe.path]
@@ -214,7 +241,7 @@ public enum Planner {
         return EncodePlan(options: options, durationSeconds: duration, targetBytes: target,
                           marginFraction: margin, subtitleReserveBytes: subReserve, budgetBytes: budget,
                           audioKbps: audioKbpsTotal, overheadKbps: overhead, videoKbps: videoKbps,
-                          crf: crf, preset: pre, threads: threads, ffmpegArgs: args,
+                          crf: crf, outputWidth: outW, outputHeight: outH, preset: pre, threads: threads, ffmpegArgs: args,
                           warnings: warnings, notes: notes)
     }
 }

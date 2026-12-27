@@ -93,9 +93,9 @@ struct FormatScreen: View {
             Text(th.label("pick one to open the console")).font(th.font(11)).foregroundColor(th.dim)
                 .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: 12) {
-                pad(.h264, "mp4", "H.264", "Plays on everything.\nTarget under 2.5 GB.")
-                pad(.h265, "mkv", "H.265 | 10-bit", "Good balance.\nTarget under 2 GB.")
-                pad(.av1, "mkv", "AV1", "Needs recent players.\nTarget under 2 GB.")
+                pad(.h264, "mp4", "H.264", "Plays on everything.\n2.5 GB for 2 hours.")
+                pad(.h265, "mkv", "H.265 | 10-bit", "Good balance.\n2 GB for 2 hours.")
+                pad(.av1, "mkv", "AV1", "Needs recent players.\n2 GB for 2 hours.")
             }
             HStack {
                 OutlineButton(title: "back", color: th.dim) { model.reset() }
